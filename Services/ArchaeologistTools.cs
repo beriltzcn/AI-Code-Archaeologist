@@ -5,15 +5,28 @@ using Microsoft.Extensions.AI;
 
 namespace CodeArchaeologist.Services;
 
-public class ArchaeologistTools(RepoService repoService, RoslynAnalyzerService roslyn)
+public class ArchaeologistTools(RepoService repoService, RoslynAnalyzerService roslyn, CodeRagService ragService)
 {
     public IList<AITool> CreateTools() =>
     [
         AIFunctionFactory.Create(ReadFileContent),
         AIFunctionFactory.Create(SearchInCode),
+        AIFunctionFactory.Create(SemanticCodeSearch),
         AIFunctionFactory.Create(AnalyzeBlastRadius),
         AIFunctionFactory.Create(GetRepoHotspots)
     ];
+
+    [Description("Anlamsal/kavramsal arama yapar (RAG Vector Search). Kelime tam geçmese bile ilgili C# metotlarını bulur (ör. 'authentication flow', 'validation', 'error handling').")]
+    public async Task<string> SemanticCodeSearch(
+        [Description("Aranan kavram veya davranış açıklaması")] string concept)
+    {
+        var hits = await ragService.SearchAsync(concept, topK: 5);
+        if (hits.Count == 0)
+            return "Anlamsal vektör indeksi boş veya eşleşme bulunamadı.";
+
+        return string.Join("\n\n", hits.Select(h =>
+            $"[{h.Score:P0}] {h.SymbolName} ({h.FilePath}:{h.StartLine}-{h.EndLine})\n{h.Preview}"));
+    }
 
     [Description("Yüklü repository içindeki bir dosyanın gerçek kaynak kodunu satır numaralarıyla okur.")]
     public string ReadFileContent(
