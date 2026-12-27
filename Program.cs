@@ -12,13 +12,13 @@ builder.Services.AddSingleton<RoslynAnalyzerService>();
 builder.Services.AddSingleton<CodeRagService>();
 builder.Services.AddSingleton<ArchaeologistTools>();
 
-string[] fallbackModels = ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite"];
+string[] fallbackModels = ["gemini-3.6-flash", "gemini-3.8-flash", "gemini-3.5-flash-lite"];
 
 List<IChatClient> chatClients = fallbackModels
     .Select(model => client
         .AsIChatClient(model)
         .AsBuilder()
-        .UseFunctionInvocation()
+        .UseFunctionInvocation(configure: c => c.MaximumIterationsPerRequest = 5)
         .Build())
     .ToList();
 
@@ -65,7 +65,7 @@ app.MapPost("/api/repo/search", async (SearchRequest req, CodeRagService ragServ
     }
 });
 
-app.MapPost("/api/chat", async (ChatRequest req, IReadOnlyList<IChatClient> chatClients, RepoService repoService, RoslynAnalyzerService roslyn, ArchaeologistTools tools) =>
+app.MapPost("/api/chat", async (ChatRequest req, IReadOnlyList<IChatClient> chatClients, RepoService repoService, RoslynAnalyzerService roslyn, ArchaeologistTools tools, CancellationToken ct) =>
 {
     try
     {
@@ -98,9 +98,11 @@ app.MapPost("/api/chat", async (ChatRequest req, IReadOnlyList<IChatClient> chat
         Exception? lastError = null;
         foreach (var chatClient in chatClients)
         {
+            using var attemptCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            attemptCts.CancelAfter(TimeSpan.FromSeconds(25));
             try
             {
-                var response = await chatClient.GetResponseAsync(messages, options);
+                var response = await chatClient.GetResponseAsync(messages, options, attemptCts.Token);
                 var usedTools = response.Messages
                     .SelectMany(m => m.Contents)
                     .OfType<FunctionCallContent>()
@@ -109,6 +111,10 @@ app.MapPost("/api/chat", async (ChatRequest req, IReadOnlyList<IChatClient> chat
                     .ToList();
 
                 return Results.Ok(new { reply = response.Text, tools = usedTools });
+            }
+            catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+            {
+                lastError = new TimeoutException("Model yanıt süresi aşıldı, yedek modele geçildi.");
             }
             catch (Exception ex) when (ex.Message.Contains("high demand", StringComparison.OrdinalIgnoreCase)
                                     || ex.Message.Contains("503")

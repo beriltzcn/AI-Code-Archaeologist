@@ -7,6 +7,10 @@
   <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
+    ::-webkit-scrollbar { width: 7px; height: 7px; }
+    ::-webkit-scrollbar-track { background: #0d1117; }
+    ::-webkit-scrollbar-thumb { background: #30363d; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: #484f58; }
     body { font-family: 'Segoe UI', system-ui, sans-serif; background: #0d1117; color: #e6edf3; height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
 
     header { height: 54px; background: #161b22; border-bottom: 1px solid #30363d; display: flex; align-items: center; padding: 0 16px; gap: 12px; }
@@ -43,10 +47,10 @@
     .tree-item:hover { background: #21262d; }
 
     section.graph-area { position: relative; background: #0b0f14; overflow: hidden; }
-    .graph-toolbar { position: absolute; top: 14px; left: 16px; right: 16px; display: flex; justify-content: space-between; align-items: center; pointer-events: none; z-index: 2; }
-    .graph-title { font-size: 16px; font-weight: 600; color: #e6edf3; }
-    .mode-switch { pointer-events: auto; display: flex; background: #161b22; border: 1px solid #30363d; border-radius: 8px; padding: 3px; gap: 4px; }
-    .mode-btn { background: transparent; color: #8b949e; border: none; padding: 5px 12px; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer; }
+    .graph-toolbar { position: absolute; top: 14px; left: 16px; right: 16px; display: flex; justify-content: space-between; align-items: center; gap: 12px; pointer-events: none; z-index: 2; }
+    .graph-title { font-size: 14px; font-weight: 600; color: #e6edf3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .mode-switch { pointer-events: auto; display: flex; flex-shrink: 0; background: #161b22; border: 1px solid #30363d; border-radius: 8px; padding: 3px; gap: 4px; }
+    .mode-btn { background: transparent; color: #8b949e; border: none; padding: 5px 10px; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap; }
     .mode-btn.active { background: #10b981; color: #052e16; }
     svg { width: 100%; height: 100%; cursor: grab; }
     .legend { position: absolute; bottom: 12px; left: 16px; display: flex; gap: 14px; font-size: 11px; color: #8b949e; background: rgba(13,17,23,0.85); padding: 6px 10px; border-radius: 6px; border: 1px solid #21262d; }
@@ -151,7 +155,7 @@
         btnFiles: "Dosya Grafiği",
         btnArch: "Mimari Akış (Roslyn)",
         graphFiles: "Dosya Yapısı",
-        graphArch: "Roslyn Mimari Akışı (Controller → Service → Repository)",
+        graphArch: "Roslyn Mimari Akışı",
         legendFolder: "Klasör",
         legendOther: "Diğer",
         chatEmpty: "Repository hakkında sor",
@@ -187,7 +191,7 @@
         btnFiles: "File Graph",
         btnArch: "Architecture Flow (Roslyn)",
         graphFiles: "Repository File Structure",
-        graphArch: "Roslyn Architecture Flow (Controller → Service → Repository)",
+        graphArch: "Roslyn Architecture Flow",
         legendFolder: "Folder",
         legendOther: "Other",
         chatEmpty: "Ask about repository",
