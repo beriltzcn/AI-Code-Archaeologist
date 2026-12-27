@@ -117,7 +117,7 @@ public class RepoService(IHttpClientFactory httpClientFactory)
     private static async Task CloneRepoAsync(string gitUrl, string targetDir)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(targetDir)!);
-        var psi = new ProcessStartInfo("git", $"clone --depth 1 \"{gitUrl}\" \"{targetDir}\"")
+        var psi = new ProcessStartInfo("git", $"clone --depth 50 \"{gitUrl}\" \"{targetDir}\"")
         {
             RedirectStandardError = true,
             UseShellExecute = false
