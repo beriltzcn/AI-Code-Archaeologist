@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <title>CodeArchaeologist</title>
+  <script src="https://d3js.org/d3.v7.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Segoe UI', system-ui, sans-serif; background: #0d1117; color: #e6edf3; height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+
+    /* Üst Bar */
+    header { height: 54px; background: #161b22; border-bottom: 1px solid #30363d; display: flex; align-items: center; padding: 0 16px; gap: 12px; }
+    .brand { font-weight: 700; font-size: 16px; color: #10b981; white-space: nowrap; }
+    .repo-bar { display: flex; flex: 1; max-width: 650px; gap: 8px; }
+    .repo-bar input { flex: 1; background: #0d1117; border: 1px solid #30363d; color: #fff; padding: 7px 12px; border-radius: 6px; font-size: 13px; }
+    .btn { background: #10b981; color: #052e16; border: none; padding: 7px 14px; border-radius: 6px; font-weight: 600; cursor: pointer; font-size: 13px; }
+    .btn:disabled { opacity: 0.5; cursor: wait; }
+
+    /* 3 Panelli Ana Gövde */
+    main { flex: 1; display: grid; grid-template-columns: 270px 1fr 370px; overflow: hidden; }
+
+    /* Sol Panel: Bilgi + Ağaç */
+    aside.left { background: #161b22; border-right: 1px solid #30363d; display: flex; flex-direction: column; overflow: hidden; }
+    .repo-card { padding: 14px; border-bottom: 1px solid #30363d; font-size: 12px; }
+    .repo-card h3 { font-size: 14px; color: #f0f6fc; margin-bottom: 6px; word-break: break-word; }
+    .repo-meta { color: #8b949e; margin-bottom: 6px; display: flex; gap: 10px; }
+    .repo-desc { color: #8b949e; line-height: 1.4; }
+    .tree { flex: 1; overflow-y: auto; padding: 8px 10px; font-size: 12.5px; }
+    .tree-item { padding: 4px 6px; border-radius: 4px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #c9d1d9; }
+    .tree-item:hover { background: #21262d; }
+
+    /* Orta Alan: Force Graph */
+    section.graph-area { position: relative; background: #0b0f14; overflow: hidden; }
+    .graph-title { position: absolute; top: 14px; left: 18px; font-size: 16px; font-weight: 600; color: #e6edf3; pointer-events: none; z-index: 2; }
+    svg { width: 100%; height: 100%; cursor: grab; }
+    .legend { position: absolute; bottom: 12px; left: 16px; display: flex; gap: 14px; font-size: 11px; color: #8b949e; background: rgba(13,17,23,0.85); padding: 6px 10px; border-radius: 6px; border: 1px solid #21262d; }
+    .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 4px; }
+
+    /* Sağ Panel: AI Chat */
+    aside.right { background: #161b22; border-left: 1px solid #30363d; display: flex; flex-direction: column; overflow: hidden; }
+    .chat-header { padding: 12px 14px; border-bottom: 1px solid #30363d; font-weight: 600; font-size: 13px; }
+    .chat-messages { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+    .bubble { padding: 10px 12px; border-radius: 8px; font-size: 13px; line-height: 1.5; max-width: 92%; }
+    .bubble.user { background: #10b981; color: #042f2e; align-self: flex-end; font-weight: 500; }
+    .bubble.ai { background: #21262d; color: #e6edf3; align-self: flex-start; }
+    .bubble.ai ul, .bubble.ai ol { padding-left: 18px; margin: 6px 0; }
+    .bubble.ai code { background: #0d1117; padding: 2px 5px; border-radius: 4px; font-size: 12px; }
+    .chat-input { padding: 10px; border-top: 1px solid #30363d; display: flex; gap: 8px; }
+    .chat-input input { flex: 1; background: #0d1117; border: 1px solid #30363d; color: #fff; padding: 8px 10px; border-radius: 6px; font-size: 13px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">&gt;_ CodeArchaeologist</div>
+    <div class="repo-bar">
+      <input id="repoUrl" placeholder="GitHub Repo URL veya yerel klasör yolu... (ör. https://github.com/jasontaylordev/CleanArchitecture)" />
+      <button id="loadBtn" class="btn">Analiz Et</button>
+    </div>
+  </header>
+
+  <main>
+    <aside class="left">
+      <div class="repo-card">
+        <h3 id="metaName">Repo seçilmedi</h3>
+        <div class="repo-meta" id="metaStats"></div>
+        <div class="repo-desc" id="metaDesc">Yukarıya bir GitHub linki yapıştırıp "Analiz Et" butonuna bas.</div>
+      </div>
+      <div class="tree" id="fileTree"></div>
+    </aside>
+
+    <section class="graph-area">
+      <div class="graph-title">Repository Architecture</div>
+      <svg id="graphSvg"></svg>
+      <div class="legend">
+        <span><i class="dot" style="background:#10b981"></i>Klasör</span>
+        <span><i class="dot" style="background:#3b82f6"></i>C# (.cs)</span>
+        <span><i class="dot" style="background:#eab308"></i>JSON</span>
+        <span><i class="dot" style="background:#a855f7"></i>CSPROJ</span>
+        <span><i class="dot" style="background:#8b949e"></i>Diğer</span>
+      </div>
+    </section>
+
+    <aside class="right">
+      <div class="chat-header" id="chatTitle">Ask about repository</div>
+      <div class="chat-messages" id="chatMessages"></div>
+      <form class="chat-input" id="chatForm">
+        <input id="chatInput" placeholder="Bu repo ne işe yarıyor?" required />
+        <button id="sendBtn" class="btn" type="submit">Gönder</button>
+      </form>
+    </aside>
+  </main>
+
+  <script>
+    const colorByExt = (d) => {
+      if (d.type === "folder") return "#10b981";
+      if (d.ext === ".cs") return "#3b82f6";
+      if (d.ext === ".json") return "#eab308";
+      if (d.ext === ".csproj") return "#a855f7";
+      return "#8b949e";
+    };
+
+    const chatHistory = [];
+
+    document.getElementById("loadBtn").addEventListener("click", async () => {
+      const url = document.getElementById("repoUrl").value.trim();
+      if (!url) return;
+      const btn = document.getElementById("loadBtn");
+      btn.disabled = true; btn.textContent = "Yükleniyor...";
+
+      try {
+        const res = await fetch("/api/repo/load", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ url })
+        });
+        const data = await res.json();
+        if (!res.ok) return alert(data.error || "Hata oluştu");
+
+        document.getElementById("metaName").textContent = data.metadata.name;
+        document.getElementById("metaStats").textContent = `● ${data.metadata.language}   ★ ${data.metadata.stars}`;
+        document.getElementById("metaDesc").textContent = data.metadata.description;
+        document.getElementById("chatTitle").textContent = `Ask about ${data.metadata.name}`;
+
+        renderTree(data.filePaths);
+        renderGraph(data.nodes, data.links);
+      } finally {
+        btn.disabled = false; btn.textContent = "Analiz Et";
+      }
+    });
+
+    function renderTree(paths) {
+      const container = document.getElementById("fileTree");
+      container.innerHTML = "";
+      paths.forEach(p => {
+        const div = document.createElement("div");
+        div.className = "tree-item";
+        div.textContent = "📄 " + p;
+        div.title = p;
+        div.onclick = () => { document.getElementById("chatInput").value = `${p} dosyası ne yapıyor?`; };
+        container.appendChild(div);
+      });
+    }
+
+    function renderGraph(nodes, links) {
+      const svg = d3.select("#graphSvg");
+      svg.selectAll("*").remove();
+      const width = svg.node().clientWidth;
+      const height = svg.node().clientHeight;
+
+      const g = svg.append("g");
+      svg.call(d3.zoom().scaleExtent([0.2, 4]).on("zoom", (e) => g.attr("transform", e.transform)));
+
+      const sim = d3.forceSimulation(nodes)
+        .force("link", d3.forceLink(links).id(d => d.id).distance(55))
+        .force("charge", d3.forceManyBody().strength(-110))
+        .force("center", d3.forceCenter(width / 2, height / 2));
+
+      const link = g.append("g").attr("stroke", "#30363d").attr("stroke-opacity", 0.6)
+        .selectAll("line").data(links).join("line");
+
+      const node = g.append("g").selectAll("g").data(nodes).join("g")
+        .call(d3.drag()
+          .on("start", (e, d) => { if (!e.active) sim.alphaTarget(0.3).restart(); d.fx = d.x; d.fy = d.y; })
+          .on("drag", (e, d) => { d.fx = e.x; d.fy = e.y; })
+          .on("end", (e, d) => { if (!e.active) sim.alphaTarget(0); d.fx = null; d.fy = null; }));
+
+      node.append("circle")
+        .attr("r", d => d.type === "folder" ? 9 : 5)
+        .attr("fill", colorByExt);
+
+      node.append("text")
+        .text(d => d.name)
+        .attr("x", 11).attr("y", 3)
+        .attr("fill", "#8b949e").attr("font-size", "10px");
+
+      node.on("click", (_, d) => {
+        document.getElementById("chatInput").value = `${d.id} ne işe yarıyor?`;
+      });
+
+      sim.on("tick", () => {
+        link.attr("x1", d => d.source.x).attr("y1", d => d.source.y)
+            .attr("x2", d => d.target.x).attr("y2", d => d.target.y);
+        node.attr("transform", d => `translate(${d.x},${d.y})`);
+      });
+    }
+
+    document.getElementById("chatForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const input = document.getElementById("chatInput");
+      const sendBtn = document.getElementById("sendBtn");
+      const message = input.value.trim();
+      if (!message) return;
+
+      appendBubble(message, "user");
+      input.value = "";
+      sendBtn.disabled = true;
+
+      const thinking = appendBubble("Düşünüyorum...", "ai");
+
+      try {
+        const res = await fetch("/api/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ message, history: chatHistory })
+        });
+        const data = await res.json();
+        thinking.remove();
+
+        if (!res.ok) {
+          appendBubble(`Hata: ${data.error || "İstek başarısız"}`, "ai");
+          return;
+        }
+
+        chatHistory.push({ role: "user", text: message });
+        chatHistory.push({ role: "assistant", text: data.reply });
+        appendBubble(data.reply, "ai", true);
+      } catch (err) {
+        thinking.remove();
+        appendBubble(`Bağlantı hatası: ${err.message}`, "ai");
+      } finally {
+        sendBtn.disabled = false;
+      }
+    });
+
+    function appendBubble(text, cls, isMarkdown = false) {
+      const box = document.getElementById("chatMessages");
+      const div = document.createElement("div");
+      div.className = `bubble ${cls}`;
+      if (isMarkdown && typeof marked !== "undefined") {
+        div.innerHTML = marked.parse(text);
+      } else {
+        div.textContent = text;
+      }
+      box.appendChild(div);
+      box.scrollTop = box.scrollHeight;
+      return div;
+    }
+  </script>
+</body>
+</html>
